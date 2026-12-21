@@ -532,22 +532,23 @@ function progOf(x){
  }
  return R('06.05.08',1)}
 const twM=m=>{const i=BL.indexOf(m);return i<0?0:Math.floor(i/3)};
-function twSplit(x){const v=(+x.jml||0)*(+x.harga||0);if(x.bulan=='Tiap bulan'){const q=Math.round(v/4);return[q,q,q,v-3*q]}const a=[0,0,0,0];a[twM(x.bulan)]=v;return a}
+function twSplitM(x){const v=(+x.jml||0)*(+x.harga||0),a=new Array(12).fill(0);if(x.bulan=='Tiap bulan'){const q=Math.round(v/12);for(let i=0;i<11;i++)a[i]=q;a[11]=v-11*q;return a}const i=BL.indexOf(x.bulan);a[i<0?0:i]=v;return a}
+function twSplit(x){const m=twSplitM(x);return[0,1,2,3].map(k=>m[3*k]+m[3*k+1]+m[3*k+2])}
 const twFmt=n=>Math.round(n||0).toLocaleString('id-ID'),twTA=()=>String(S.sch.ta||'2026');
 /* susun pohon dokumen: q=0 setahun (4 kolom triwulan), q=1..4 hanya belanja triwulan tersebut */
 function twDoc(q){
  const it=[];S.ark.forEach((x,i)=>{if(!x.uraian&&!x.harga)return;const p=progOf(x),tw=twSplit(x),h=+x.harga||0;let vol=+x.jml||0,jml=vol*h;
   if(q){const v=tw[q-1];if(!(v>0))return;jml=v;vol=h?Math.round(v/h*100)/100:vol}
-  it.push({x,i,kp:p.kp,fb:p.fb,tw,vol,jml,h})});
+  it.push({x,i,kp:p.kp,fb:p.fb,tw,mo:twSplitM(x),vol,jml,h})});
  it.sort((a,b)=>a.kp<b.kp?-1:a.kp>b.kp?1:a.i-b.i);
  const rows=[];let n=0,cs='',cu='',ck='',rs,ru,rk;const add=r=>{r.n=++n;rows.push(r);return r},z=()=>[0,0,0,0];
  it.forEach(t=>{const s=t.kp.slice(0,2),u=t.kp.slice(0,5),k=t.kp;
-  if(s!=cs){cs=s;cu=ck='';rs=add({lv:0,kode:s+'.',nama:PGN[s]||'Standar '+s,jml:0,tw:z()})}
-  if(u!=cu){cu=u;ck='';ru=add({lv:1,kode:u+'.',nama:PSN[u]||'Sub-program '+u,jml:0,tw:z()})}
-  if(k!=ck){ck=k;rk=add({lv:2,kode:k+'.',nama:PKN[k]||'Kegiatan '+k,jml:0,tw:z()})}
-  add({lv:3,kr:t.x.kr||'',kp:k+'.',nama:t.x.uraian||'(tanpa uraian)',vol:t.vol,sat:t.x.sat||'',h:t.h,jml:t.jml,tw:t.tw,fb:t.fb,ref:t.x});
-  [rs,ru,rk].forEach(r=>{r.jml+=t.jml;t.tw.forEach((v,j)=>r.tw[j]+=v)})});
- const top=rows.filter(r=>r.lv==0),tot={jml:top.reduce((a,r)=>a+r.jml,0),tw:[0,1,2,3].map(j=>top.reduce((a,r)=>a+r.tw[j],0))};
+  if(s!=cs){cs=s;cu=ck='';rs=add({lv:0,kode:s+'.',nama:PGN[s]||'Standar '+s,jml:0,tw:z(),mo:new Array(12).fill(0)})}
+  if(u!=cu){cu=u;ck='';ru=add({lv:1,kode:u+'.',nama:PSN[u]||'Sub-program '+u,jml:0,tw:z(),mo:new Array(12).fill(0)})}
+  if(k!=ck){ck=k;rk=add({lv:2,kode:k+'.',nama:PKN[k]||'Kegiatan '+k,jml:0,tw:z(),mo:new Array(12).fill(0)})}
+  add({lv:3,kr:t.x.kr||'',kp:k+'.',nama:t.x.uraian||'(tanpa uraian)',vol:t.vol,sat:t.x.sat||'',h:t.h,jml:t.jml,tw:t.tw,mo:t.mo,fb:t.fb,ref:t.x});
+  [rs,ru,rk].forEach(r=>{r.jml+=t.jml;t.tw.forEach((v,j)=>r.tw[j]+=v);t.mo.forEach((v,j)=>r.mo[j]+=v)})});
+ const top=rows.filter(r=>r.lv==0),tot={jml:top.reduce((a,r)=>a+r.jml,0),tw:[0,1,2,3].map(j=>top.reduce((a,r)=>a+r.tw[j],0)),mo:Array.from({length:12},(_,j)=>top.reduce((a,r)=>a+r.mo[j],0))};
  return{rows,tot,n:it.length,q,fb:it.filter(t=>t.fb),items:it}}
 function twRecv(){const P=+S.pagu||0,m={};S.ark.forEach(x=>{const k=x.sd||'BOS Reguler';m[k]=(m[k]||0)+(+x.jml||0)*(+x.harga||0)});
  const K={'BOS Reguler':['4.3.1.01.','BOSP Reguler'],'BOS Kinerja':['','BOSP Kinerja'],'BOP':['','BOP'],'Lainnya':['','Lainnya']};if(P>0)m['BOS Reguler']=P;if(!Object.keys(m).length)m['BOS Reguler']=0;
@@ -572,39 +573,43 @@ function twView(){const q=+T.twq||0,msg=twCek(),D=twDoc(0);
  <div class="no"><p class="sub" style="margin-top:14px">Kode program mengikuti Referensi Kode Kegiatan ARKAS 2026 (Kemendikdasmen). Baris bertanda kuning memakai kode perkiraan.</p>${D.fb.length?tb(['Uraian','Komponen','Kode program dipakai'],D.fb.map(t=>`<tr><td>${e(t.x.uraian)}</td><td>${e(t.x.kom)}</td><td>${t.kp}</td></tr>`)):''}</div>`}
 /* ---- Excel ---- */
 function twSheet(wb,name,D,q,P){
- const F='Arial',th={style:'thin'},bd={top:th,left:th,right:th,bottom:th},s=S.sch,nc=q?8:12,ws=wb.addWorksheet(name,{pageSetup:{paperSize:14,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,horizontalCentered:true,margins:{left:.4,right:.4,top:.5,bottom:.6,header:.3,footer:.3}}});
- const fill=a=>({type:'pattern',pattern:'solid',fgColor:{argb:a}}),FL=['FFFFD0D0','FFCDF5CD','FFFFF6C4'],W=[6,16,11,62,9,9,13,15,13,13,13,13].slice(0,nc);W.forEach((w,i)=>ws.getColumn(i+1).width=w);
+ const F='Arial',th={style:'thin'},bd={top:th,left:th,right:th,bottom:th},s=S.sch,nc=q?8:26,nt=q?8:12,ws=wb.addWorksheet(name,{pageSetup:{paperSize:14,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,horizontalCentered:true,margins:{left:.4,right:.4,top:.5,bottom:.6,header:.3,footer:.3}}});
+ const fill=a=>({type:'pattern',pattern:'solid',fgColor:{argb:a}}),FL=['FFFFD0D0','FFCDF5CD','FFFFF6C4'],W=[6,16,11,62,9,9,13,15,13,13,13,13,12,12,12,12,12,12,12,12,12,12,12,12,15,9].slice(0,nc);W.forEach((w,i)=>ws.getColumn(i+1).width=w);
  const mg=(r,c1,c2,v,o)=>{if(c2>c1)ws.mergeCells(r,c1,r,c2);const c=ws.getCell(r,c1);c.value=v;c.font={name:F,size:o&&o.s||10,bold:!!(o&&o.b),italic:!!(o&&o.i)};c.alignment={horizontal:o&&o.h||'left',vertical:'middle',wrapText:!!(o&&o.w)};return c};
- mg(1,1,nc,'KERTAS KERJA RENCANA KEGIATAN DAN ANGGARAN SEKOLAH (RKAS) PER TRIWULAN',{s:12,b:1,h:'center'});mg(2,1,nc,'TAHUN ANGGARAN : '+twTA(),{b:1,h:'center'});
+ mg(1,1,nt,'KERTAS KERJA RENCANA KEGIATAN DAN ANGGARAN SEKOLAH (RKAS) PER TRIWULAN',{s:12,b:1,h:'center'});mg(2,1,nt,'TAHUN ANGGARAN : '+twTA(),{b:1,h:'center'});
  const idr=[['NPSN',s.npsn],['Nama Sekolah',s.nama],['Alamat',s.alamat],['Kabupaten',s.kota],['Provinsi',s.prov],['Triwulan',q?`${TWR[q-1]} (${TWN[q-1]})`:'']];let r=4;
- idr.forEach(([l,v])=>{mg(r,1,3,l);mg(r,4,nc,': '+(v||''));r++});r++;
- if(!q){mg(r++,1,nc,'A. PENERIMAAN',{b:1});mg(r++,1,nc,'Sumber Dana :',{b:1});const Rv=twRecv(),hh=r;
+ idr.forEach(([l,v])=>{mg(r,1,3,l);mg(r,4,nt,': '+(v||''));r++});r++;
+ if(!q){mg(r++,1,nt,'A. PENERIMAAN',{b:1});mg(r++,1,nt,'Sumber Dana :',{b:1});const Rv=twRecv(),hh=r;
   [['No. Kode',1,2],['Penerimaan',3,4],['Jumlah',5,8]].forEach(([l,a,b])=>{mg(r,a,b,l,{b:1,h:'center'});for(let k=a;k<=b;k++)ws.getCell(r,k).border=bd});r++;
   Rv.r.forEach(x=>{[[x.kode,1,2,'center'],[x.nama,3,4,'left'],[x.jml,5,8,'right']].forEach(([v,a,b,h])=>{const c=mg(r,a,b,v,{h});if(typeof v=='number')c.numFmt='#,##0';for(let k=a;k<=b;k++)ws.getCell(r,k).border=bd});r++});
   const t0=r-Rv.r.length;mg(r,1,4,'Total Penerimaan',{b:1});const tc=mg(r,5,8,{formula:`SUM(E${t0}:E${r-1})`,result:Rv.tot},{b:1,h:'right'});tc.numFmt='#,##0';for(let k=1;k<=8;k++)ws.getCell(r,k).border=bd;r+=2}
- mg(r++,1,nc,(q?'':'B. ')+'BELANJA'+(q?' TRIWULAN '+TWR[q-1]:''),{b:1});
+ mg(r++,1,nt,(q?'':'B. ')+'BELANJA'+(q?' TRIWULAN '+TWR[q-1]:''),{b:1});
  const h1=r,h2=r+1,hc=(rr,c,v)=>{const x=ws.getCell(rr,c);if(v!==null)x.value=v;x.font={name:F,size:9,bold:true};x.alignment={horizontal:'center',vertical:'middle',wrapText:true};x.border=bd};
  [['No.\nUrut',1],['Kode\nRekening',2],['Kode\nProgram',3],['Uraian',4]].forEach(([v,c])=>{ws.mergeCells(h1,c,h2,c);hc(h1,c,v);hc(h2,c,null)});
  ws.mergeCells(h1,5,h1,7);hc(h1,5,'Rincian Perhitungan');hc(h1,6,null);hc(h1,7,null);['Volume','Satuan','Tarif Harga'].forEach((v,i)=>hc(h2,5+i,v));
  ws.mergeCells(h1,8,h2,8);hc(h1,8,'Jumlah'+(q?' Triwulan '+TWR[q-1]:''));hc(h2,8,null);
- if(!q){ws.mergeCells(h1,9,h1,12);hc(h1,9,'Triwulan');for(let k=10;k<=12;k++)hc(h1,k,null);[1,2,3,4].forEach((v,i)=>hc(h2,9+i,v))}
- ws.getRow(h1).height=18;ws.getRow(h2).height=18;ws.views=[{state:'frozen',ySplit:h2}];ws.pageSetup.printTitlesRow=`${h1}:${h2}`;
+ if(!q){ws.mergeCells(h1,9,h1,12);hc(h1,9,'Triwulan');for(let k=10;k<=12;k++)hc(h1,k,null);[1,2,3,4].forEach((v,i)=>hc(h2,9+i,v));ws.mergeCells(h1,13,h1,24);hc(h1,13,'Bulan');for(let k=14;k<=24;k++)hc(h1,k,null);BL.forEach((b,i)=>hc(h2,13+i,b));ws.mergeCells(h1,25,h2,25);hc(h1,25,'Jumlah');hc(h2,25,null);ws.mergeCells(h1,26,h2,26);hc(h1,26,'Cek\nJumlah');hc(h2,26,null)}
+ ws.getRow(h1).height=18;ws.getRow(h2).height=18;ws.views=[{state:'frozen',ySplit:h2,xSplit:q?0:4}];ws.pageSetup.printTitlesRow=`${h1}:${h2}`;
  const r0=h2+1,rowOf=i=>r0+i,kids={};let cur=[null,null,null];
  D.rows.forEach((x,i)=>{if(x.lv<3){cur[x.lv]=i;for(let l=x.lv+1;l<3;l++)cur[l]=null;if(x.lv>0)(kids[cur[x.lv-1]]=kids[cur[x.lv-1]]||[]).push(i)}else(kids[cur[2]]=kids[cur[2]]||[]).push(i)});
- const cols=q?['H']:['H','I','J','K','L'],sumF=(i,col)=>{const k=kids[i]||[];if(!k.length)return '0';const rr=k.map(j=>rowOf(j));let ok=true;for(let a=1;a<rr.length;a++)if(rr[a]!=rr[a-1]+1)ok=false;return ok&&rr.length>1?`SUM(${col}${rr[0]}:${col}${rr[rr.length-1]})`:`SUM(${rr.map(v=>col+v).join(',')})`};
+ const cols=q?['H']:['H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y'],sumF=(i,col)=>{const k=kids[i]||[];if(!k.length)return '0';const rr=k.map(j=>rowOf(j));let ok=true;for(let a=1;a<rr.length;a++)if(rr[a]!=rr[a-1]+1)ok=false;return ok&&rr.length>1?`SUM(${col}${rr[0]}:${col}${rr[rr.length-1]})`:`SUM(${rr.map(v=>col+v).join(',')})`};
  D.rows.forEach((x,i)=>{const rr=rowOf(i);let vals;
-  if(x.lv<3){const fm=c=>({formula:sumF(i,cols[c]),result:c==0?x.jml:x.tw[c-1]});vals=[x.n+'.',null,x.kode,x.nama,null,null,null,fm(0),...(q?[]:[1,2,3,4].map(c=>fm(c)))]}
-  else vals=[x.n+'.',x.kr,x.kp,x.nama,x.vol,x.sat,x.h,{formula:`E${rr}*G${rr}`,result:x.jml},...(q?[]:x.tw)];
-  vals.forEach((v,c)=>{const cell=ws.getCell(rr,c+1);cell.value=v;cell.border=bd;cell.font={name:F,size:9,bold:x.lv<3};cell.alignment={vertical:'top',wrapText:true,horizontal:c==0?'center':c>=6?'right':c==4?'right':'left'};if(c>=6)cell.numFmt='#,##0';if(c==4)cell.numFmt='#,##0.##';if(x.lv<3)cell.fill=fill(FL[x.lv]);if(x.fb&&c==2)cell.fill=fill('FFFFF2CC')});});
+  if(x.lv<3){const fm=c=>({formula:sumF(i,cols[c]),result:(c==0||c==17)?x.jml:c<=4?x.tw[c-1]:x.mo[c-5]});vals=[x.n+'.',null,x.kode,x.nama,null,null,null,fm(0),...(q?[]:[...Array(17).keys()].map(c=>fm(c+1)),{formula:`IF(ABS(Y${rr}-H${rr})<1,"OK","SELISIH")`,result:'OK'})]}
+  else vals=[x.n+'.',x.kr,x.kp,x.nama,x.vol,x.sat,x.h,{formula:`E${rr}*G${rr}`,result:x.jml},...(q?[]:[...[0,1,2,3].map(k=>({formula:`SUM(${cols[5+3*k]}${rr}:${cols[7+3*k]}${rr})`,result:x.tw[k]})),...x.mo,{formula:`SUM(M${rr}:X${rr})`,result:x.jml},{formula:`IF(ABS(Y${rr}-H${rr})<1,"OK","SELISIH")`,result:'OK'}])];
+  vals.forEach((v,c)=>{const cell=ws.getCell(rr,c+1);cell.value=v;cell.border=bd;cell.font={name:F,size:9,bold:x.lv<3};cell.alignment={vertical:'top',wrapText:true,horizontal:c==0?'center':c>=6?'right':c==4?'right':'left'};if(c==25)cell.alignment={vertical:'top',horizontal:'center'};if(c>=6)cell.numFmt='#,##0';if(c==4)cell.numFmt='#,##0.##';if(x.lv<3)cell.fill=fill(FL[x.lv]);if(x.fb&&c==2)cell.fill=fill('FFFFF2CC')});});
  /* tinggi baris: ambil yang terbesar dari uraian dan kode rekening */
  D.rows.forEach((x,i)=>{const hh=Math.max(15,Math.round((rzEst(x.nama,W[3]*1.05)-5)/13)*12+4,(x.lv==3?Math.ceil(String(x.kr||'').length/19):1)*12+4);ws.getRow(rowOf(i)).height=Math.min(180,hh)});
  let tr=r0+D.rows.length;ws.mergeCells(tr,1,tr,7);const tl=ws.getCell(tr,1);tl.value='Jumlah';tl.font={name:F,size:9,bold:true};tl.alignment={horizontal:'right'};
  const tops=D.rows.map((x,i)=>x.lv==0?rowOf(i):0).filter(Boolean);
- for(let c=1;c<=nc;c++){const cell=ws.getCell(tr,c);cell.border=bd;if(c>=8){const col=cols[c-8],v=c==8?D.tot.jml:D.tot.tw[c-9];cell.value=D.rows.length?{formula:`SUM(${tops.map(t=>col+t).join(',')})`,result:v}:0;cell.numFmt='#,##0';cell.font={name:F,size:9,bold:true};cell.alignment={horizontal:'right'}}}
+ for(let c=1;c<=nc;c++){const cell=ws.getCell(tr,c);cell.border=bd;if(c==26){cell.value={formula:`IF(ABS(Y${tr}-H${tr})<1,"OK","SELISIH")`,result:'OK'};cell.font={name:F,size:9,bold:true};cell.alignment={horizontal:'center'}}else if(c>=8){const col=cols[c-8],k=c-8,v=(k==0||k==17)?D.tot.jml:k<=4?D.tot.tw[k-1]:D.tot.mo[k-5];cell.value=D.rows.length?{formula:`SUM(${tops.map(t=>col+t).join(',')})`,result:v}:0;cell.numFmt='#,##0';cell.font={name:F,size:9,bold:true};cell.alignment={horizontal:'right'}}}
+ if(!q){const T=D.tot,H0=T.jml,pr=tr+1,kr=tr+2,sty=(c,f)=>{c.border=bd;c.font={name:F,size:9,italic:true};c.alignment={horizontal:'right'};c.numFmt=f};
+ [[pr,'% terhadap total belanja'],[kr,'Akumulasi sampai periode ini']].forEach(([rw,l])=>{ws.mergeCells(rw,1,rw,7);const a=ws.getCell(rw,1);a.value=l;a.font={name:F,size:9,italic:true};a.alignment={horizontal:'right'};for(let c=1;c<=nc;c++)ws.getCell(rw,c).border=bd});
+ [[9,12,T.tw,'I'],[13,24,T.mo,'M']].forEach(([a,b,arr,f0])=>{let acc=0;for(let c=a;c<=b;c++){const col=cols[c-8],v=arr[c-a];acc+=v;const c1=ws.getCell(pr,c),c2=ws.getCell(kr,c);sty(c1,'0.0%');c1.value={formula:`IF($H$${tr}>0,${col}${tr}/$H$${tr},0)`,result:H0>0?v/H0:0};sty(c2,'#,##0');c2.value={formula:`SUM($${f0}${tr}:${col}${tr})`,result:acc}}});
+ tr=kr}
  tr+=2;const sg=(S.sch.kota||'')+', '+new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'}),rc1=q?6:7;
  const blk=(a,b,lines)=>lines.forEach(([t,bold,u],k)=>{if(t==null)return;const c=mg(tr+k,a,b,t,{b:bold,h:'center'});if(u)c.font={name:F,size:10,bold:true,underline:true}});
 
- blk(1,3,[[null],['Komite Sekolah',1],[null],[null],[null],[null],[s.komite||'',1,1]]);blk(4,4,[[null],['Kepala Sekolah',1],[null],[null],[null],[null],[s.kepsek||'',1,1],[s.nip?'NIP '+s.nip:null]]);blk(rc1,nc,[[sg,0],['Bendahara Sekolah',1],[null],[null],[null],[null],[s.bendahara||'',1,1]]);
+ blk(1,3,[[null],['Komite Sekolah',1],[null],[null],[null],[null],[s.komite||'',1,1]]);blk(4,4,[[null],['Kepala Sekolah',1],[null],[null],[null],[null],[s.kepsek||'',1,1],[s.nip?'NIP '+s.nip:null]]);blk(rc1,nt,[[sg,0],['Bendahara Sekolah',1],[null],[null],[null],[null],[s.bendahara||'',1,1]]);
  const ft=x=>String(x||'').replace(/&/g,'&&');ws.headerFooter={oddFooter:`&L&I&8Kertas Kerja perTriwulan - NPSN : ${ft(s.npsn)}, Nama Sekolah : ${ft(s.nama)}&R&8Halaman &P dari &N`};
  return ws}
 async function xTw(){const D=twDoc(0);if(!D.n){toast('Belum ada data RKAS/ARKAS');return}
