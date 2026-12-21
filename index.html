@@ -447,9 +447,28 @@ async function xRkas(){if(!S.ark.length){toast('Belum ada data RKAS/ARKAS');retu
  const w3=wb.addWorksheet('Rekap Bulanan',{pageSetup:ps});ttl(w3,1,'REKAP BELANJA PER BULAN',13,4);[['No','Bulan','Jumlah Belanja (Rp)','% Pagu']].forEach(a=>a.forEach((h,i)=>{const c=w3.getCell(3,i+1);c.value=h;hd(c)}));
  BL.forEach((b,i)=>{const r=4+i,v=rows.filter(x=>x.bulan==b||x.bulan=='Tiap bulan').reduce((a,x)=>a+(x.bulan==b?x.jml*x.harga:x.jml*x.harga/12),0);[i+1,b,{formula:`SUMIF(${R('F')},B${r},${R('J')})+SUMIF(${R('F')},"Tiap bulan",${R('J')})/12`,result:v},{formula:`IF(Ringkasan!$C$4>0,C${r}/Ringkasan!$C$4,0)`,result:P?v/P:0}].forEach((a,j)=>{const c=w3.getCell(r,j+1);c.value=a;bx(c);if(j==2)c.numFmt='#,##0';if(j==3)c.numFmt='0.00%'})});
  w3.getCell(16,2).value='TOTAL';w3.getCell(16,3).value={formula:'SUM(C4:C15)',result:tt};w3.getCell(16,4).value={formula:'SUM(D4:D15)',result:P?tt/P:0};for(let j=1;j<=4;j++)bx(w3.getCell(16,j),1);w3.getCell(16,3).numFmt='#,##0';w3.getCell(16,4).numFmt='0.00%';[5,18,22,12].forEach((w,i)=>w3.getColumn(i+1).width=w);
+ const w4=wb.addWorksheet('Uraian Per Bulan',{pageSetup:ps});ttl(w4,1,'URAIAN BELANJA PER BULAN',13,8);ttl(w4,2,(S.sch.nama||'')+' · NPSN '+(S.sch.npsn||'-'),11,8);
+ {let rr=4;const subs=[];
+ BL.forEach(b=>{const it=rows.filter(x=>x.uraian&&(x.bulan==b||x.bulan=='Tiap bulan'));
+  const bc=w4.getCell(rr,1);bc.value='BULAN '+b.toUpperCase();bc.font={name:F,bold:true,size:11};w4.mergeCells(rr,1,rr,8);rr++;
+  ['No','Uraian','Komponen BOS','Kode Rekening','Volume','Satuan','Harga Satuan (Rp)','Jumlah (Rp)'].forEach((h,i)=>{const c=w4.getCell(rr,i+1);c.value=h;hd(c)});rr++;
+  const s0=rr;let sb=0;
+  it.forEach((x,i)=>{const ev=x.bulan=='Tiap bulan',vol=ev?(+x.jml||0)/12:(+x.jml||0),jm=vol*(+x.harga||0);sb+=jm;
+   [i+1,x.uraian+(ev?' (dibagi rata tiap bulan)':''),x.kom||'',x.kr||'',vol,x.sat||'',+x.harga||0,{formula:`E${rr}*G${rr}`,result:jm}].forEach((a,j)=>{const c=w4.getCell(rr,j+1);c.value=a;bx(c);if(j==1||j==2)c.alignment={wrapText:true,vertical:'top'};if(j==4)c.numFmt='#,##0.##';if(j==6||j==7)c.numFmt='#,##0'});rr++});
+  if(!it.length){w4.mergeCells(rr,1,rr,8);w4.getCell(rr,1).value='Tidak ada belanja pada bulan ini';bx(w4.getCell(rr,1));rr++}
+  w4.mergeCells(rr,1,rr,7);const sl=w4.getCell(rr,1);sl.value='Subtotal '+b;sl.alignment={horizontal:'right'};for(let j=1;j<=8;j++)bx(w4.getCell(rr,j),1);
+  const sc=w4.getCell(rr,8);sc.value=it.length?{formula:`SUM(H${s0}:H${rr-1})`,result:sb}:0;sc.numFmt='#,##0';subs.push(rr);rr+=2});
+ w4.mergeCells(rr,1,rr,7);const gl=w4.getCell(rr,1);gl.value='TOTAL SETAHUN';gl.alignment={horizontal:'right'};for(let j=1;j<=8;j++)bx(w4.getCell(rr,j),1);
+ const gc=w4.getCell(rr,8);gc.value={formula:subs.map(r=>'H'+r).join('+'),result:tt};gc.numFmt='#,##0';
+ [5,60,28,18,10,12,16,18].forEach((w,i)=>w4.getColumn(i+1).width=w)}
  xlsxExtra(wb,{hd,bx,ttl,ps,P});return wb.xlsx.writeBuffer()}
 const tbStd=()=>{const m=stdSum(),T=tot();return tb(['Standar','Jumlah','%'],STD.map(n=>`<tr><td>${n}</td><td>${rp(m[n])}</td><td>${T?fx((m[n]||0)/T*100):0}%</td></tr>`))+`<p><b>Total: ${rp(T)}</b></p>`};
 const tot=()=>S.ark.reduce((a,x)=>a+(+x.jml||0)*(+x.harga||0),0);
+const nf2=v=>Number(v||0).toLocaleString('id-ID',{maximumFractionDigits:2});
+const rekapBulan=hd0=>{const pg=+S.pagu||0,T=tot(),mon=BL.map(b=>{const it=S.ark.filter(r=>r.uraian&&(r.bulan==b||r.bulan=='Tiap bulan')).map(r=>{const ev=r.bulan=='Tiap bulan',v=ev?(+r.jml||0)/12:(+r.jml||0),h=+r.harga||0;return{r,ev,v,h,j:v*h}});return{b,it,sub:it.reduce((a,x)=>a+x.j,0)}});
+ const sum=tb(['Bulan','Jumlah rincian','Total belanja','% Pagu'],mon.map(m=>`<tr><td>${m.b}</td><td>${m.it.length}</td><td>${rp(m.sub)}</td><td>${pg?fx(m.sub/pg*100):0}%</td></tr>`))+`<p><b>Total: ${rp(T)}</b></p>`;
+ const det=mon.map(m=>`<h3>URAIAN BELANJA BULAN ${m.b.toUpperCase()}</h3>`+(m.it.length?tb(['No','Uraian','Komponen BOS','Kode rekening','Volume','Satuan','Harga satuan','Jumlah'],m.it.map((x,i)=>`<tr><td>${i+1}</td><td>${e(x.r.uraian)}${x.ev?' <small>(dibagi rata tiap bulan)</small>':''}</td><td>${e(x.r.kom)}</td><td>${e(x.r.kr)}</td><td>${nf2(x.v)}</td><td>${e(x.r.sat)}</td><td>${rp(x.h)}</td><td>${rp(x.j)}</td></tr>`).concat(`<tr><td colspan="7"><b>Subtotal ${m.b}</b></td><td><b>${rp(m.sub)}</b></td></tr>`)):'<p class="sub">Tidak ada belanja pada bulan ini.</p>')).join('');
+ return `<h3>REKAP BULANAN ARKAS</h3>${hd0}${sum}${det}`};
 const sekHdr=()=>`<b>${e(S.sch.nama||'(Nama sekolah belum diisi)')}</b> – NPSN ${e(S.sch.npsn||'-')}`;
 let P='dash',T={ana:'utama',lap:'analisis'},Q='';
 /*TWSTART*/
@@ -631,7 +650,7 @@ function sec(k){const h=t=>`<p>${sekHdr()} · Data Rapor ${e(S.th)}</p>`;
  if(k=='rkastw')return twView();
  if(k=='analisis')return `<h3>LAPORAN ANALISIS</h3>${h()}`+tb(['Kode','Indikator','Capaian','Skor','Tahun lalu','Perubahan'],S.ind.filter(i=>i.m).map(i=>`<tr><td>${i.k}</td><td>${e(i.n)}</td><td>${e(i.l)}</td><td>${fx(i.s)}</td><td>${fx(i.p)}</td><td>${ds(i.d)}</td></tr>`));
  if(k=='rkas')return `<h3>RKAS 8 STANDAR</h3>${h()}${tbStd()}`;if(k=='rkjm')return `<h3>RKJM</h3>${h()}${tbJm(0)}`;if(k=='rkt')return `<h3>RKT</h3>${h()}${tbKt(0)}`;if(k=='arkas')return `<h3>RANCANGAN ARKAS</h3>${h()}${tbAr(0)}`;
- return `<h3>REKAP BULANAN ARKAS</h3>${h()}`+tb(['Bulan','Jumlah belanja','Total'],BL.map(b=>{const x=S.ark.filter(r=>r.bulan==b||r.bulan=='Tiap bulan');return `<tr><td>${b}</td><td>${x.length}</td><td>${rp(x.reduce((a,r)=>a+(r.bulan==b?r.jml*r.harga:r.jml*r.harga/12),0))}</td></tr>`}))+`<p><b>Total: ${rp(tot())}</b></p>`}
+ return rekapBulan(h())}
 const NAV=[['Mulai',[['dash','🏠','Dashboard'],['sek','🏫','Sekolah'],['up','☁️','Upload Rapor']]],['Analisis dan Rencana',[['ana','📊','Hasil Analisis'],['ben','✅','Benahi'],['rkjm','🎯','RKJM'],['rkt','📝','RKT (RKJP)']]],['Penganggaran',[['ang','📄','Angket Juknis'],['keb','💬','Analisis Kebutuhan'],['rkas','🧮','RKAS 8 Standar'],['ark','💰','ARKAS'],['kat','🔎','Katalog dan SBU'],['buku','📚','Impor Harga Buku']]],['Keluaran',[['lap','📈','Laporan'],['dok','📁','Dokumen PBD']]],['Sistem',[['bak','💾','Cadangan Data']]]];
 let KEEP_=false;function go0(p){if(p)P=p;norm();const bg={ana:S.pri.length,ben:S.ben.length,rkjm:S.rkjm.length,rkt:S.rkt.length,ark:S.ark.length};$('#nav').innerHTML=NAV.map(([g,it])=>`<div class="gt">${g}</div>`+it.map(([k,ic,l])=>`<button data-a="nav" data-k="${k}" class="${P==k?'on':''}"><span>${ICO(ic)}</span>${l}${bg[k]?`<em>${bg[k]}</em>`:''}</button>`).join('')).join('');if(!KEEP_)scrollTo(0,0);$('#v').innerHTML=R[P]();
  const f=$('#f');if(f)f.onchange=async()=>{const x=f.files[0];if(!x)return;try{const w=XLSX.read(await x.arrayBuffer()),d=parse(w,x.name);Object.assign(S,{ind:d.ind,rek:d.rek,rekP:d.rekP,th:d.th||S.th});S.sch.nama=d.nama||S.sch.nama;S.sch.npsn=d.npsn||S.sch.npsn;S.pri=[...new Set(d.rekP.map(r=>r.ik))];save();$('#um').innerHTML=`<span class="msg ok">Berhasil: ${d.ind.length} indikator, ${d.rek.length} rekomendasi keseluruhan, ${d.rekP.length} rekomendasi prioritas. Prioritas awal: ${S.pri.join(', ')||'-'}.</span>`}catch(er){$('#um').innerHTML=`<span class="msg">${e(er.message)}</span>`}};
